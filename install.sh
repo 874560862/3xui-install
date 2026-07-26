@@ -437,7 +437,6 @@ cleanup() {
 
 [[ ${EUID} -eq 0 ]] || die "run this script as root"
 command -v curl >/dev/null 2>&1 || die "curl is required"
-command -v openssl >/dev/null 2>&1 || die "openssl is required"
 
 prompt_credentials
 choose_panel_port
