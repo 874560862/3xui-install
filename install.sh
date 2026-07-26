@@ -243,6 +243,8 @@ generate_inbound_material() {
 EOF
 )
 
+    # Nested realitySettings.settings is required by 3x-ui share-link export (pbk/fp/spx).
+    # Xray server itself only uses privateKey; publicKey is for clients / panel UI.
     INBOUND_STREAM_SETTINGS=$(cat <<EOF
 {
   "network": "tcp",
@@ -258,7 +260,14 @@ EOF
     "shortIds": ${REALITY_SHORT_IDS_JSON},
     "show": false,
     "target": "${REALITY_TARGET}",
-    "xver": 0
+    "xver": 0,
+    "settings": {
+      "publicKey": "${REALITY_PUBLIC_KEY}",
+      "fingerprint": "chrome",
+      "serverName": "",
+      "spiderX": "/",
+      "mldsa65Verify": ""
+    }
   },
   "security": "reality",
   "tcpSettings": {
@@ -383,6 +392,7 @@ inbound_matches_requested_config() {
         grep -Fq "$INBOUND_CLIENT_EMAIL" <<< "$response" &&
         grep -Fq "$INBOUND_CLIENT_ID" <<< "$response" &&
         grep -Fq "$REALITY_PRIVATE_KEY" <<< "$response" &&
+        grep -Fq "$REALITY_PUBLIC_KEY" <<< "$response" &&
         grep -Fq "$REALITY_TARGET" <<< "$response"
 }
 
