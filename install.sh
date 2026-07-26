@@ -307,21 +307,55 @@ start_panel() {
     fi
 }
 
+ensure_openrc_logger() {
+    # Alpine/OpenRC fail2ban depends on the logger service.
+    if [[ -x /etc/init.d/logger ]]; then
+        rc-update add logger default >/dev/null 2>&1 || true
+        rc-service logger start >/dev/null 2>&1 || true
+        return
+    fi
+
+    # Minimal systems may not ship the logger service; try common providers.
+    if command -v apk >/dev/null 2>&1; then
+        apk add --no-cache busybox-openrc >/dev/null 2>&1 || true
+    fi
+
+    if [[ -x /etc/init.d/logger ]]; then
+        rc-update add logger default >/dev/null 2>&1 || true
+        rc-service logger start >/dev/null 2>&1 || true
+    fi
+}
+
 verify_fail2ban() {
     if ! command -v fail2ban-client >/dev/null 2>&1; then
         echo "Fail2ban was not installed successfully; retrying setup..."
-        XUI_ENABLE_FAIL2BAN=true /usr/bin/x-ui setup-fail2ban
+        XUI_ENABLE_FAIL2BAN=true /usr/bin/x-ui setup-fail2ban || true
+    fi
+
+    if ! command -v fail2ban-client >/dev/null 2>&1; then
+        echo "Warning: fail2ban is not available; continuing without it."
+        return
     fi
 
     if command -v systemctl >/dev/null 2>&1; then
-        systemctl enable --now fail2ban
+        systemctl enable --now fail2ban >/dev/null 2>&1 || true
     elif command -v rc-service >/dev/null 2>&1; then
+        ensure_openrc_logger
         rc-update add fail2ban default >/dev/null 2>&1 || true
-        rc-service fail2ban restart
+        rc-service fail2ban restart >/dev/null 2>&1 || rc-service fail2ban start >/dev/null 2>&1 || true
     fi
 
-    fail2ban-client ping >/dev/null 2>&1 || die "Fail2ban is installed but not responding"
-    fail2ban-client status 3x-ipl >/dev/null 2>&1 || die "Fail2ban jail 3x-ipl is not active"
+    if ! fail2ban-client ping >/dev/null 2>&1; then
+        echo "Warning: fail2ban is installed but not responding; continuing without it."
+        return
+    fi
+
+    if ! fail2ban-client status 3x-ipl >/dev/null 2>&1; then
+        echo "Warning: fail2ban jail 3x-ipl is not active; continuing."
+        return
+    fi
+
+    echo "Fail2ban is active (jail: 3x-ipl)."
 }
 
 wait_for_panel() {
